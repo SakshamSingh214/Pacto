@@ -1,67 +1,51 @@
-from fastapi import FastAPI,status
+from fastapi import FastAPI,status,HTTPException
 from models.request import OrganizationModel
 from models.submission import AuditableDataModel,BusinessDataModel
+from backend.organization.request import create_request,update_request_status
+from backend.organization.respondents import get_respondents,remove_respondent
+from backend.organization.submissions import get_respondent_submissions,get_particular_submission, get_submission_status,modify_submission
 app=FastAPI()
 @app.post("/app/request",status_code=status.HTTP_201_CREATED)
-def create_request(request:OrganizationModel):
-    return {"status":"created"}
+def create_request_route(request: OrganizationModel):
+    return create_request(request)
 @app.get("/app/respondents")
 def fetch_all_respondents():
-    return {
-        "respondents": [5001, 5002, 5003]
-    }
+    return get_respondents()
 @app.get("/app/find/{respondent_id}",response_model=list[BusinessDataModel])
 def fetch_all_submissions(respondent_id:int):
-        return [
-        BusinessDataModel(
-            respondent_id=respondent_id,
-            data={
-                "name": "Alex Morgan",
-                "email": "alex@example.com"
-            }
-        ),
-        BusinessDataModel(
-            respondent_id=respondent_id,
-            data={
-                "name": "Alex Morgan",
-                "email": "alex@example.com",
-                "documents": ["resume.pdf"]
-            }
-        )
-    ]
+    return get_respondent_submissions(respondent_id)
 @app.get("/app/find/{respondent_id}/{submission_id}",response_model=BusinessDataModel)
 def fetch_particular_submission(respondent_id:int,submission_id:int):
-    return BusinessDataModel(
-        respondent_id=respondent_id,
-        data={
-            "submission_id": submission_id,
-            "name": "Alex Morgan",
-            "email": "alex@example.com"
-        }
-    )
+    submission=get_particular_submission(respondent_id,submission_id)
+    if submission is None:
+           raise HTTPException(
+               status_code=status.HTTP_404_NOT_FOUND,
+               detail="Submission not found"
+           )
+    return submission
 @app.get("/app/status/{respondent_id}/{submission_id}",response_model=AuditableDataModel)
 def fetch_submission_status(respondent_id:int,submission_id:int):
-    return AuditableDataModel(
-        respondent_id=respondent_id,
-        submission_id=submission_id,
-        timestamp="2026-09-17T19:00:00",
-        status="success",
-        outcome="Submission accepted"
-    )
+    audit=get_submission_status(respondent_id,submission_id)
+    if audit is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Submission not found")
+    return audit
 @app.delete("/app/remove/{respondent_id}",status_code=status.HTTP_204_NO_CONTENT)
-def remove_respondent(respondent_id:int):
-    return
+def delete_respondent(respondent_id:int):
+    removed = remove_respondent(respondent_id)
+    if not removed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Respondent not found"
+        )
 @app.put("/app/request/{request_id}",status_code=status.HTTP_200_OK)
-def update_status(request_id:int,status_update:dict):
-    return {
-        "request_id": request_id,
-        "status": status_update["status"]
-    }
+def update_status(request_id: int, status_update: dict):
+    return update_request_status(
+        request_id,
+        status_update["status"]
+    )
 @app.put("/app/update/{respondent_id}/{submission_id}",status_code=status.HTTP_200_OK)
 def update_submission(respondent_id:int,submission_id:int,submission:BusinessDataModel):
-    return {
-        "status": "updated",
-        "respondent_id": respondent_id,
-        "submission_id": submission_id,
-        "data": submission.data
-    }
+    updated=modify_submission(respondent_id,submission_id,submission)
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Submission not found")
+    return updated
