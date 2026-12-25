@@ -1,8 +1,6 @@
-from sqlalchemy import String
+from sqlalchemy import String,ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database.base import Base
-# from database.orm.submission import Submission
-# from database.orm.audit import Audit
 class Respondent(Base):
     __tablename__="respondents"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -18,4 +16,18 @@ class Respondent(Base):
     audits: Mapped[list["Audit"]] = relationship(
         back_populates="respondent",
         passive_deletes=True
+    )
+    user_id: Mapped[int | None] = mapped_column(
+    ForeignKey("users.id", ondelete="SET NULL"),
+    nullable=True,
+    unique=True,
+    index=True
+    )
+    user: Mapped["User | None"] = relationship(
+    back_populates="respondent"
+    )
+    request_assignments: Mapped[list["RequestRespondent"]] = relationship(
+    back_populates="respondent",
+    cascade="all, delete-orphan",
+    passive_deletes=True,
     )
